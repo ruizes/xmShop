@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xmlvhy.shop.dao.PointsLogDao">
+
+    <insert id="insertPointsLog" parameterType="com.xmlvhy.shop.pojo.PointsLog">
+        INSERT INTO points_log (
+            customer_id, points_change, change_type, order_id, description,
+            create_time, expire_time, is_expired
+        ) VALUES (
+            #{customer.id}, #{pointsChange}, #{changeType}, #{orderId}, #{description},
+            #{createTime}, #{expireTime}, #{isExpired}
+        )
+    </insert>
+
+    <select id="selectPointsLogsByCustomerId" resultType="com.xmlvhy.shop.pojo.PointsLog">
+        SELECT * FROM points_log WHERE customer_id = #{customerId} ORDER BY create_time DESC
+    </select>
+
+    <select id="selectPointsLogsByCustomerIdAndDateRange" resultType="com.xmlvhy.shop.pojo.PointsLog">
+        SELECT * FROM points_log 
+        WHERE customer_id = #{customerId}
+        AND create_time BETWEEN #{startDate} AND #{endDate}
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectExpiringPoints" resultType="java.lang.Integer">
+        SELECT COALESCE(SUM(points_change), 0) FROM points_log 
+        WHERE customer_id = #{customerId}
+        AND expire_time &lt;= DATE_ADD(#{currentDate}, INTERVAL 7 DAY)
+        AND expire_time &gt; #{currentDate}
+        AND is_expired = 0
+        AND points_change > 0
+    </select>
+
+    <update id="expirePoints">
+        UPDATE points_log 
+        SET is_expired = 1
+        WHERE customer_id = #{customerId}
+        AND expire_time &lt;= #{currentDate}
+        AND is_expired = 0
+        AND points_change > 0
+    </update>
+
+</mapper>

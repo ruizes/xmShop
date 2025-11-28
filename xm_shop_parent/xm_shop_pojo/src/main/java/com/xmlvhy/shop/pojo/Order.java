@@ -39,4 +39,14 @@ public class Order {
     private Integer status;
     /*收货地址*/
     private String address;
+
+    /*父订单ID，用于订单拆分时关联子订单*/
+    private Integer parentOrderId;
+
+    /*配送方式*/
+    private String shippingMethod;
+
+    /*物流编号*/
+    private String logisticsNumber;
+
 }

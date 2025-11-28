@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xmlvhy.shop.dao.OrderDao">
+
+    <insert id="insertOrder" parameterType="com.xmlvhy.shop.pojo.Order">
+        INSERT INTO orders (
+            order_number, customer_id, price, create_date, product_number,
+            status, address, parent_order_id, shipping_method, logistics_number
+        ) VALUES (
+            #{orderNumber}, #{customer.id}, #{price}, #{createDate}, #{productNumber},
+            #{status}, #{address}, #{parentOrderId}, #{shippingMethod}, #{logisticsNumber}
+        )
+    </insert>
+
+    <select id="selectOrderIdByOrderNoAndCustomerId" resultType="com.xmlvhy.shop.pojo.Order">
+        SELECT * FROM orders 
+        WHERE order_number = #{orderNo} 
+        AND customer_id = #{customerId}
+    </select>
+
+    <select id="selectAllOrderByCustomerId" resultType="com.xmlvhy.shop.pojo.Order">
+        SELECT * FROM orders 
+        WHERE customer_id = #{customerId} 
+        ORDER BY create_date DESC
+    </select>
+
+    <update id="updateOrderStatusByCustomerIdAndOrderId">
+        UPDATE orders 
+        SET status = #{status} 
+        WHERE customer_id = #{customerId} 
+        AND id = #{orderId}
+    </update>
+
+    <select id="selectOrdersByCustomerId" resultType="com.xmlvhy.shop.pojo.Order">
+        SELECT * FROM orders 
+        WHERE customer_id = #{customerId} 
+        AND status = #{status} 
+        ORDER BY create_date DESC
+    </select>
+
+    <update id="updateOrderStatusByCustomerIdAndOrderNo">
+        UPDATE orders 
+        SET status = #{status} 
+        WHERE customer_id = #{customerId} 
+        AND order_number = #{orderNumber}
+    </update>
+
+    <update id="updateOrderStatusByOrderNo">
+        UPDATE orders 
+        SET status = #{status} 
+        WHERE order_number = #{orderNumber}
+    </update>
+
+    <select id="selectOrderByOutTradeNo" resultType="com.xmlvhy.shop.pojo.Order">
+        SELECT * FROM orders 
+        WHERE order_number = #{outTradeNo}
+    </select>
+
+</mapper>

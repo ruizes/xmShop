@@ -10,6 +10,8 @@ import com.xmlvhy.shop.dao.OrderItemDao;
 import com.xmlvhy.shop.pojo.Order;
 import com.xmlvhy.shop.pojo.OrderItem;
 import com.xmlvhy.shop.service.OrderService;
+import com.xmlvhy.shop.service.CustomerService;
+import com.xmlvhy.shop.common.constant.PointsConstant;
 import com.xmlvhy.shop.vo.OrderVo;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Author: 小莫
@@ -33,7 +36,10 @@ public class OrderServiceImpl implements OrderService {
     private OrderDao orderDao;
 
     @Autowired
-    private OrderItemDao orderItemDao;
+private OrderItemDao orderItemDao;
+
+@Autowired
+private CustomerService customerService;
 
     /**
      *功能描述: 提交订单创建订单以及对应的订单明细
@@ -44,29 +50,59 @@ public class OrderServiceImpl implements OrderService {
      */
     @Override
     public String saveOrder(OrderVo orderVo) {
-        //保存订单
-        Order order = new Order();
-        BeanUtils.copyProperties(orderVo, order);
-        //将订单写入数据库
-        int row = orderDao.insertOrder(order);
-        //将订单明细插入到数据库中
-        List<OrderItem> orderItemList = orderVo.getOrderItemList();
-        List<OrderItem> newOrderItemList = new ArrayList<>();
-
-        if (row >= 1) {
-            for (OrderItem orderItem : orderItemList) {
-                //int rows = orderItemDao.insertOrderItem(orderItem);
-                //都属于同一个订单
-                orderItem.setOrder(order);
-                newOrderItemList.add(orderItem);
+        // 1. 拆分订单
+        List<OrderVo> splitOrders = splitOrder(orderVo);
+        
+        if (splitOrders.isEmpty()) {
+            return null;
+        }
+        
+        // 2. 保存父订单
+        OrderVo parentOrder = splitOrders.get(0);
+        Order parentOrderEntity = new Order();
+        BeanUtils.copyProperties(parentOrder, parentOrderEntity);
+        parentOrderEntity.setParentOrderId(0); // 标记为父订单
+        int parentRow = orderDao.insertOrder(parentOrderEntity);
+        
+        if (parentRow < 1) {
+            return null;
+        }
+        
+        // 3. 保存子订单
+        List<OrderItem> allOrderItems = new ArrayList<>();
+        
+        for (OrderVo childOrder : splitOrders) {
+            Order childOrderEntity = new Order();
+            BeanUtils.copyProperties(childOrder, childOrderEntity);
+            childOrderEntity.setParentOrderId(parentOrderEntity.getId()); // 关联父订单
+            
+            // 保存子订单
+            int childRow = orderDao.insertOrder(childOrderEntity);
+            
+            if (childRow >= 1) {
+                // 设置订单明细的订单关联
+                for (OrderItem item : childOrder.getOrderItemList()) {
+                    item.setOrder(childOrderEntity);
+                    allOrderItems.add(item);
+                }
             }
         }
-        //插入订单明细
-        int rows = orderItemDao.insertOrderItemByOrderItems(newOrderItemList);
-
-        if (rows >= 1) {
-            return order.getOrderNumber();
+        
+        // 4. 保存所有订单明细
+        if (!allOrderItems.isEmpty()) {
+            int rows = orderItemDao.insertOrderItemByOrderItems(allOrderItems);
+            
+            if (rows >= 1) {
+                // 订单成功保存后，增加客户积分
+                Integer customerId = parentOrderEntity.getCustomer().getId();
+                Double totalPrice = parentOrderEntity.getPrice();
+                // 假设1元积1分
+                Integer points = totalPrice.intValue();
+                customerService.addCustomerPoints(customerId, points, PointsConstant.POINTS_CHANGE_TYPE_ORDER, parentOrderEntity.getId(), "订单消费积分");
+                return parentOrder.getOrderNumber();
+            }
         }
+        
         return null;
     }
 
@@ -98,6 +134,87 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public Order findOrderByOutTradeNo(String outTradeNo) {
         return orderDao.selectOrderByOutTradeNo(outTradeNo);
+    }
+
+    @Override
+    public List<OrderVo> splitOrder(OrderVo orderVo) {
+        List<OrderVo> splitOrders = new ArrayList<>();
+        
+        // 1. 填充订单商品的仓库和商品类型信息（冗余字段）
+        List<OrderItem> orderItems = orderVo.getOrderItemList();
+        for (OrderItem item : orderItems) {
+            if (item.getProduct() != null) {
+                // 设置仓库信息
+                item.setWarehouse(item.getProduct().getWarehouse());
+                // 设置商品类型信息
+                if (item.getProduct().getProductType() != null) {
+                    item.setProductTypeId(item.getProduct().getProductType().getId());
+                    item.setProductTypeName(item.getProduct().getProductType().getName());
+                }
+            }
+        }
+        
+        // 2. 按仓库和商品类型分组
+        Map<String, List<OrderItem>> groupedItems = orderItems.stream()
+            .collect(Collectors.groupingBy(item -> 
+                String.format("%s_%s", 
+                    Optional.ofNullable(item.getWarehouse()).orElse("DEFAULT"),
+                    Optional.ofNullable(item.getProductTypeId()).orElse(0)
+                )
+            ));
+        
+        // 3. 为每个分组创建子订单
+        Order parentOrder = orderVo;
+        parentOrder.setParentOrderId(0); // 标记为父订单
+        
+        for (Map.Entry<String, List<OrderItem>> entry : groupedItems.entrySet()) {
+            String key = entry.getKey();
+            List<OrderItem> items = entry.getValue();
+            
+            // 创建子订单
+            OrderVo childOrder = new OrderVo();
+            BeanUtils.copyProperties(parentOrder, childOrder);
+            childOrder.setOrderNumber(generateOrderNumber()); // 生成新的订单号
+            childOrder.setParentOrderId(parentOrder.getId()); // 关联父订单
+            childOrder.setOrderItemList(items);
+            
+            // 计算子订单的总价和商品数量
+            Double totalPrice = items.stream()
+                .mapToDouble(OrderItem::getPrice)
+                .sum();
+            Integer totalQuantity = items.stream()
+                .mapToInt(OrderItem::getNum)
+                .sum();
+            
+            childOrder.setPrice(totalPrice);
+            childOrder.setProductNumber(totalQuantity);
+            
+            // 设置子订单的配送方式（可以根据仓库或商品类型设置不同的配送方式）
+            String[] keyParts = key.split("_");
+            String warehouse = keyParts[0];
+            String productTypeId = keyParts[1];
+            
+            if (warehouse.equals("SHANGHAI_WAREHOUSE")) {
+                childOrder.setShippingMethod("顺丰速运");
+            } else if (warehouse.equals("GUANGZHOU_WAREHOUSE")) {
+                childOrder.setShippingMethod("圆通快递");
+            } else {
+                childOrder.setShippingMethod("普通快递");
+            }
+            
+            splitOrders.add(childOrder);
+        }
+        
+        return splitOrders;
+    }
+    
+    /**
+     * 功能描述: 生成唯一订单号
+     * @return 订单号
+     */
+    private String generateOrderNumber() {
+        // 使用时间戳 + 随机数生成订单号
+        return System.currentTimeMillis() + String.valueOf(new Random().nextInt(1000));
     }
 
     /**

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xmlvhy.shop.dao.PointsRedeemDao">
+
+    <insert id="insertPointsRedeem" parameterType="com.xmlvhy.shop.pojo.PointsRedeem">
+        INSERT INTO points_redeem (
+            customer_id, product_id, product_name, product_price,
+            points_used, redeem_time, status
+        ) VALUES (
+            #{customer.id}, #{product.id}, #{product.name}, #{product.price},
+            #{pointsUsed}, #{redeemTime}, #{status}
+        )
+    </insert>
+
+    <select id="selectPointsRedeemsByCustomerId" resultType="com.xmlvhy.shop.pojo.PointsRedeem">
+        SELECT * FROM points_redeem 
+        WHERE customer_id = #{customerId} 
+        ORDER BY redeem_time DESC
+    </select>
+
+    <select id="selectPointsRedeemById" resultType="com.xmlvhy.shop.pojo.PointsRedeem">
+        SELECT * FROM points_redeem WHERE id = #{redeemId}
+    </select>
+
+    <update id="updatePointsRedeemStatus">
+        UPDATE points_redeem 
+        SET status = #{status} 
+        WHERE id = #{redeemId}
+    </update>
+
+    <select id="selectPointsRedeemsByStatus" resultType="com.xmlvhy.shop.pojo.PointsRedeem">
+        SELECT * FROM points_redeem 
+        WHERE status = #{status} 
+        ORDER BY redeem_time DESC
+    </select>
+
+</mapper>

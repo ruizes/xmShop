@@ -29,4 +29,7 @@ public class Product implements Serializable{
     /*商品类型*/
     private ProductType productType;
 
+    /*商品所属仓库*/
+    private String warehouse;
+
 }

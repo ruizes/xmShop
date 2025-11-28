@@ -6,8 +6,10 @@ import com.xmlvhy.shop.common.exception.CustomerNotFoundException;
 import com.xmlvhy.shop.common.exception.LoginErrorException;
 import com.xmlvhy.shop.common.exception.PhoneNotRegistException;
 import com.xmlvhy.shop.dao.CustomerDao;
+import com.xmlvhy.shop.dao.PointsLogDao;
 import com.xmlvhy.shop.params.CustomerParam;
 import com.xmlvhy.shop.pojo.Customer;
+import com.xmlvhy.shop.pojo.PointsLog;
 import com.xmlvhy.shop.service.CustomerService;
 import com.xmlvhy.shop.vo.CustomerVo;
 import org.springframework.beans.BeanUtils;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ObjectUtils;
 
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 
@@ -31,6 +34,9 @@ public class CustomerServiceImpl implements CustomerService{
 
     @Autowired
     private CustomerDao customerDao;
+    
+    @Autowired
+    private PointsLogDao pointsLogDao;
 
     /**
      *功能描述: 用户登录
@@ -214,5 +220,81 @@ public class CustomerServiceImpl implements CustomerService{
             }
         }
         return false;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+    public Integer getCustomerPoints(Integer customerId) {
+        Customer customer = customerDao.selectCustomerById(customerId);
+        if (customer != null) {
+            return customer.getPoints() != null ? customer.getPoints() : 0;
+        }
+        return 0;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRED, rollbackFor = Exception.class)
+    public Boolean addCustomerPoints(Integer customerId, Integer points, Integer changeType, Integer orderId, String description) {
+        // 1. 更新客户积分
+        int updateRows = customerDao.updateCustomerPoints(customerId, points, true);
+        
+        if (updateRows > 0) {
+            // 2. 记录积分日志
+            PointsLog pointsLog = new PointsLog();
+            pointsLog.setCustomer(new Customer(customerId, null, null, null, null, null, null, null, null));
+            pointsLog.setPointsChange(points);
+            pointsLog.setChangeType(changeType);
+            pointsLog.setOrderId(orderId);
+            pointsLog.setDescription(description);
+            pointsLog.setCreateTime(new Date());
+            
+            // 设置积分过期时间（1年）
+            Calendar calendar = Calendar.getInstance();
+            calendar.add(Calendar.YEAR, 1);
+            pointsLog.setExpireTime(calendar.getTime());
+            
+            pointsLog.setIsExpired(false);
+            
+            int logRows = pointsLogDao.insertPointsLog(pointsLog);
+            return logRows > 0;
+        }
+        
+        return false;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRED, rollbackFor = Exception.class)
+    public Boolean reduceCustomerPoints(Integer customerId, Integer points, Integer changeType, Integer orderId, String description) {
+        // 1. 检查客户积分是否足够
+        Integer currentPoints = getCustomerPoints(customerId);
+        if (currentPoints < points) {
+            return false;
+        }
+        
+        // 2. 更新客户积分
+        int updateRows = customerDao.updateCustomerPoints(customerId, points, false);
+        
+        if (updateRows > 0) {
+            // 3. 记录积分日志
+            PointsLog pointsLog = new PointsLog();
+            pointsLog.setCustomer(new Customer(customerId, null, null, null, null, null, null, null, null));
+            pointsLog.setPointsChange(-points);
+            pointsLog.setChangeType(changeType);
+            pointsLog.setOrderId(orderId);
+            pointsLog.setDescription(description);
+            pointsLog.setCreateTime(new Date());
+            pointsLog.setIsExpired(false);
+            
+            int logRows = pointsLogDao.insertPointsLog(pointsLog);
+            return logRows > 0;
+        }
+        
+        return false;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRED, rollbackFor = Exception.class)
+    public Integer expireCustomerPoints(Integer customerId) {
+        return pointsLogDao.expirePoints(customerId, new Date());
     }
 }
