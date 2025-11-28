@@ -36,4 +36,11 @@ public interface OrderService {
     String getWxPayUrl(Order order,String ip) throws Exception;
 
     Map<String,String> getWxPayResultMap(Order order, String ip) throws Exception;
+    
+    /**
+     * 功能描述: 拆分订单，按仓库和商品类型进行拆分
+     * @param orderVo 原始订单
+     * @return 拆分后的订单列表
+     */
+    List<OrderVo> splitOrder(OrderVo orderVo);
 }

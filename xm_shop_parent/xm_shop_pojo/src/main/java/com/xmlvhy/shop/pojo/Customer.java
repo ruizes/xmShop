@@ -32,4 +32,10 @@ public class Customer {
     /*用户注册时间*/
     private Date registDate;
 
+    /*用户积分*/
+    private Integer points;
+
+    /*会员等级*/
+    private String memberLevel;
+
 }

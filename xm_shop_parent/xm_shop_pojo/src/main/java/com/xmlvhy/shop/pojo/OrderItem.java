@@ -25,4 +25,14 @@ public class OrderItem implements Serializable{
     private Product product;
     /*所属于哪个订单，订单对象*/
     private Order order;
+
+    /*商品所属仓库（冗余字段，方便订单拆分）*/
+    private String warehouse;
+
+    /*商品类型ID（冗余字段，方便订单拆分）*/
+    private Integer productTypeId;
+
+    /*商品类型名称（冗余字段，方便订单拆分）*/
+    private String productTypeName;
+
 }

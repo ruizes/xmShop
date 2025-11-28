@@ -34,4 +34,13 @@ public interface CustomerDao {
     int updateCustomer(Customer customer);
 
     int updateCustomerStatus(@Param("id") int id, @Param("isValid") int isValid);
+    
+    /**
+     * 功能描述: 更新客户积分
+     * @param id 客户ID
+     * @param points 积分数量
+     * @param isIncrease 是否增加（true为增加，false为减少）
+     * @return 影响行数
+     */
+    int updateCustomerPoints(@Param("id") Integer id, @Param("points") Integer points, @Param("isIncrease") boolean isIncrease);
 }
