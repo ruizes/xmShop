@@ -49,4 +49,6 @@ public interface CartDao {
     List<Cart> selectRedirectCartByCartIdsAndCustomerId(@Param("cartIds") Integer[] orderCartIds,
                                                 @Param("customerId") Integer id,
                                                 @Param("status") int status);
+
+    List<Cart> selectLaterPurchaseByCustomerId(@Param("customerId") Integer customerId);
 }

@@ -29,4 +29,10 @@ public interface CartService {
     List<Cart> findRedirectCartByCartIdsAndCustomerId(Integer[] orderCartIds, Integer id);
 
     int redirectToCart(CartVo cartVo);
+
+    Boolean addToLaterPurchase(CartVo cartVo);
+
+    List<Cart> findCustomerLaterPurchase(Integer customerId);
+
+    Boolean moveToCart(Integer cartId, Integer customerId);
 }

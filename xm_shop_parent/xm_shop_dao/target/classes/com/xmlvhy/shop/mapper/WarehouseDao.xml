@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xmlvhy.shop.dao.WarehouseDao">
+
+    <!-- 结果映射 -->
+    <resultMap id="WarehouseMap" type="com.xmlvhy.shop.pojo.Warehouse">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="address" column="address"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="isValid" column="is_valid"/>
+    </resultMap>
+
+    <!-- 插入仓库 -->
+    <insert id="insertWarehouse" parameterType="com.xmlvhy.shop.pojo.Warehouse" useGeneratedKeys="true" keyProperty="id">
+        insert into t_warehouse (name, address, create_time, update_time, is_valid)
+        values (#{name}, #{address}, #{createTime}, #{updateTime}, #{isValid})
+    </insert>
+
+    <!-- 根据id删除仓库 -->
+    <delete id="deleteWarehouseById" parameterType="java.lang.Integer">
+        delete from t_warehouse where id = #{id}
+    </delete>
+
+    <!-- 更新仓库信息 -->
+    <update id="updateWarehouse" parameterType="com.xmlvhy.shop.pojo.Warehouse">
+        update t_warehouse
+        set name = #{name},
+            address = #{address},
+            update_time = #{updateTime},
+            is_valid = #{isValid}
+        where id = #{id}
+    </update>
+
+    <!-- 根据id查询仓库 -->
+    <select id="selectWarehouseById" parameterType="java.lang.Integer" resultMap="WarehouseMap">
+        select id, name, address, create_time, update_time, is_valid
+        from t_warehouse
+        where id = #{id}
+    </select>
+
+    <!-- 查询所有仓库 -->
+    <select id="selectAllWarehouses" resultMap="WarehouseMap">
+        select id, name, address, create_time, update_time, is_valid
+        from t_warehouse
+    </select>
+
+</mapper>

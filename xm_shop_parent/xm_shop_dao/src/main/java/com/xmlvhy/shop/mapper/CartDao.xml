@@ -94,6 +94,14 @@
         </if>
         and customer_id = #{customerId} and status = #{status}
     </select>
+    
+    <select id="selectLaterPurchaseByCustomerId" resultMap="CartMap">
+        select t.id,t.customer_id,t.product_num,t.total_price,t.status, t.create_time,p.id 'p.id',p.name,p.image,p.price
+        from t_cart t
+        left join t_product p
+        on t.product_id = p.id
+        where customer_id = #{customerId} and status = 3
+    </select>
 
     <update id="updateCartNumAndTotalPriceById">
         update t_cart

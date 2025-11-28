@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xmlvhy.shop.dao.WarehouseInventoryDao">
+
+    <!-- 结果映射 -->
+    <resultMap id="WarehouseInventoryMap" type="com.xmlvhy.shop.pojo.WarehouseInventory">
+        <id property="id" column="id"/>
+        <result property="productId" column="product_id"/>
+        <result property="warehouseId" column="warehouse_id"/>
+        <result property="productNum" column="product_num"/>
+        <result property="warningThreshold" column="warning_threshold"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+
+    <!-- 插入仓库库存 -->
+    <insert id="insertWarehouseInventory" parameterType="com.xmlvhy.shop.pojo.WarehouseInventory" useGeneratedKeys="true" keyProperty="id">
+        insert into t_warehouse_inventory (product_id, warehouse_id, product_num, warning_threshold, create_time, update_time)
+        values (#{productId}, #{warehouseId}, #{productNum}, #{warningThreshold}, #{createTime}, #{updateTime})
+    </insert>
+
+    <!-- 根据id删除仓库库存 -->
+    <delete id="deleteWarehouseInventoryById" parameterType="java.lang.Integer">
+        delete from t_warehouse_inventory where id = #{id}
+    </delete>
+
+    <!-- 更新仓库库存 -->
+    <update id="updateWarehouseInventory" parameterType="com.xmlvhy.shop.pojo.WarehouseInventory">
+        update t_warehouse_inventory
+        set product_num = #{productNum},
+            warning_threshold = #{warningThreshold},
+            update_time = #{updateTime}
+        where id = #{id}
+    </update>
+
+    <!-- 根据商品id和仓库id查询库存 -->
+    <select id="selectInventoryByProductIdAndWarehouseId" parameterType="map" resultMap="WarehouseInventoryMap">
+        select id, product_id, warehouse_id, product_num, warning_threshold, create_time, update_time
+        from t_warehouse_inventory
+        where product_id = #{productId} and warehouse_id = #{warehouseId}
+    </select>
+
+    <!-- 根据商品id查询所有仓库的库存 -->
+    <select id="selectInventoriesByProductId" parameterType="java.lang.Integer" resultMap="WarehouseInventoryMap">
+        select id, product_id, warehouse_id, product_num, warning_threshold, create_time, update_time
+        from t_warehouse_inventory
+        where product_id = #{productId}
+    </select>
+
+    <!-- 查询所有低于预警阈值的库存 -->
+    <select id="selectLowInventory" resultMap="WarehouseInventoryMap">
+        select id, product_id, warehouse_id, product_num, warning_threshold, create_time, update_time
+        from t_warehouse_inventory
+        where product_num < warning_threshold
+    </select>
+
+</mapper>
