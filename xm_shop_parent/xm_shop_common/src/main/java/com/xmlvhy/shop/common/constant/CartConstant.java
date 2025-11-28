@@ -16,4 +16,7 @@ public interface CartConstant {
     /*表示直接购买，临时放入购物车中*/
     int CART_PRODUCT_REDIRECT_TO_CART = 2;
 
+    /*表示稍后购买*/
+    int CART_PRODUCT_LATER_PURCHASE = 3;
+
 }

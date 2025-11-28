@@ -1,7 +1,9 @@
 package com.xmlvhy.shop.service.impl;
 
+import com.alibaba.fastjson.JSON;
 import com.xmlvhy.shop.common.constant.CartConstant;
 import com.xmlvhy.shop.common.exception.OrderCartNotFoundException;
+import com.xmlvhy.shop.common.utils.RedisUtil;
 import com.xmlvhy.shop.dao.CartDao;
 import com.xmlvhy.shop.dao.ProductDao;
 import com.xmlvhy.shop.pojo.Cart;
@@ -59,6 +61,10 @@ public class CartServiceImpl implements CartService {
 
             int rows = cartDao.insertCart(cart);
             if (rows >= 1) {
+                // 更新Redis缓存
+                String key = "cart:customer:" + cart.getCustomerId();
+                List<Cart> cartList = findCustomerAllCarts(cart.getCustomerId());
+                RedisUtil.set(key, JSON.toJSONString(cartList), 86400); // 24小时过期
                 return true;
             }else{
                 return false;
@@ -74,6 +80,10 @@ public class CartServiceImpl implements CartService {
 
         int rows = cartDao.updateCartNumAndTotalPriceById(cartResult.getId(), productSums,priceSum);
         if (rows >= 1) {
+            // 更新Redis缓存
+            String key = "cart:customer:" + cartResult.getCustomerId();
+            List<Cart> cartList = findCustomerAllCarts(cartResult.getCustomerId());
+            RedisUtil.set(key, JSON.toJSONString(cartList), 86400); // 24小时过期
             return true;
         }
         return false;
@@ -88,7 +98,22 @@ public class CartServiceImpl implements CartService {
     @Transactional(propagation = Propagation.SUPPORTS,readOnly = true)
     @Override
     public List<Cart> findCustomerAllCarts(Integer customerId) {
-        return cartDao.selectAllCartByCustomerId(customerId);
+        // 先从Redis缓存获取
+        String key = "cart:customer:" + customerId;
+        String cartJson = RedisUtil.get(key);
+        if (cartJson != null) {
+            return JSON.parseArray(cartJson, Cart.class);
+        }
+
+        // 缓存不存在，从数据库获取
+        List<Cart> cartList = cartDao.selectAllCartByCustomerId(customerId);
+        if (cartList.size() == 0) {
+            throw new OrderCartNotFoundException("购物车中没有数据");
+        }
+
+        // 保存到Redis缓存，24小时过期
+        RedisUtil.set(key, JSON.toJSONString(cartList), 86400);
+        return cartList;
     }
 
     /**
@@ -236,5 +261,63 @@ public class CartServiceImpl implements CartService {
             return cartResult.getId();
         }
         return 0;
+    }
+
+    @Override
+    public Boolean addToLaterPurchase(CartVo cartVo) {
+        Cart cartResult = cartDao.selectCartByCustomerIdAndProductId(cartVo.getCustomerId(), cartVo.getProductId());
+        //先查询一下购物车中是否有此商品，没有则插入保存，有的话就更新购物车的商品数量就可以了
+        if (cartResult == null) {
+            Cart cart = new Cart();
+            Product product = productDao.selectProductById(cartVo.getProductId());
+            //计算总价
+            Double totalPrice = product.getPrice() * cartVo.getProductNum();
+
+            BeanUtils.copyProperties(cartVo,cart);
+            cart.setTotalPrice(totalPrice);
+            cart.setProduct(product);
+            //设置为稍后购买状态
+            cart.setStatus(CartConstant.CART_PRODUCT_LATER_PURCHASE);
+            cart.setCreateTime(new Date());
+
+            int rows = cartDao.insertCart(cart);
+            if (rows >= 1) {
+                // 更新Redis缓存
+                String key = "cart:customer:" + cart.getCustomerId();
+                RedisUtil.del(key); // 清除缓存，下次查询会重新获取
+                return true;
+            }else{
+                return false;
+            }
+        }
+
+        //如果已存在，更新状态为稍后购买
+        cartResult.setStatus(CartConstant.CART_PRODUCT_LATER_PURCHASE);
+        int rows = cartDao.updateCartStatusByCartIdAndCustomerId(cartResult.getId(), cartResult.getCustomerId(), CartConstant.CART_PRODUCT_LATER_PURCHASE);
+        if (rows >= 1) {
+            // 更新Redis缓存
+            String key = "cart:customer:" + cartResult.getCustomerId();
+            RedisUtil.del(key); // 清除缓存，下次查询会重新获取
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public List<Cart> findCustomerLaterPurchase(Integer customerId) {
+        return cartDao.selectLaterPurchaseByCustomerId(customerId);
+    }
+
+    @Override
+    public Boolean moveToCart(Integer cartId, Integer customerId) {
+        //更新购物车状态为有效
+        int rows = cartDao.updateCartStatusByCartIdAndCustomerId(cartId, customerId, CartConstant.CART_PRODUCT_STATUS_VALID);
+        if (rows >= 1) {
+            // 更新Redis缓存
+            String key = "cart:customer:" + customerId;
+            RedisUtil.del(key); // 清除缓存，下次查询会重新获取
+            return true;
+        }
+        return false;
     }
 }
